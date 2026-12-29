@@ -1,0 +1,28 @@
+---
+import Layout from '../../components/Layout.astro';
+import Posts from '../../components/Posts.astro';
+import { tweets, timestamp, type Post } from '../../site';
+import ArrowLeft from '@lucide/astro/icons/arrow-left';
+export function getStaticPaths() {
+  return tweets.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+interface Props {
+  post: Post;
+}
+const { post } = Astro.props;
+---
+
+<Layout
+  title={'推文 · ' + timestamp(post.date)}
+  section="/posts"
+  description={post.text.slice(0, 160)}
+  image={post.warning ? null : post.media[0]?.src}
+>
+  <a href="/posts" class="back">
+    <ArrowLeft size={16} /> 全部推文
+  </a>
+  <h1 class="sr-only">推文 · {timestamp(post.date)}</h1>
+  <div class="single">
+    <Posts posts={[post]} single />
+  </div>
+</Layout>

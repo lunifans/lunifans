@@ -1,0 +1,15 @@
+---
+interface Props {
+  warning: string;
+}
+const { warning } = Astro.props;
+---
+
+{warning ? (
+  <details>
+    <summary>{warning}</summary>
+    <slot />
+  </details>
+) : (
+  <slot />
+)}

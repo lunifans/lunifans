@@ -1,0 +1,10 @@
+---
+import Layout from '../components/Layout.astro';
+import Books from '../components/Books.astro';
+import { books } from '../site';
+---
+
+<Layout title="书籍" section="/books">
+  <h1 class="page-title">书籍</h1>
+  <Books works={books} />
+</Layout>

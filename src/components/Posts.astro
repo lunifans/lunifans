@@ -1,0 +1,35 @@
+---
+import PostContent from './PostContent.astro';
+import { timestamp, type Post } from '../site';
+interface Props {
+  posts: Post[];
+  single?: boolean;
+}
+const { posts, single } = Astro.props;
+---
+
+{posts.map((post) => (
+  <article class="post">
+    <a href={post.url} class="post-date" aria-label={'推文详情 ' + timestamp(post.date)}>
+      <time datetime={post.date}>{timestamp(post.date)}</time>
+    </a>
+    <div class="post-body">
+      <PostContent warning={post.warning}>
+        <div set:html={post.html} />
+        {post.media.length > 0 && (
+          <div class:list={['media', { multiple: post.media.length > 1 }]}>
+            {post.media.map((item, i) =>
+              item.src ? (
+                <a href={item.src} data-photo aria-label={'查看图片 ' + (i + 1)}>
+                  <img loading={single ? 'eager' : 'lazy'} src={item.src} alt={item.alt || '推文配图'} />
+                </a>
+              ) : (
+                <span>{item.alt || '图片已失效'}</span>
+              ),
+            )}
+          </div>
+        )}
+      </PostContent>
+    </div>
+  </article>
+))}

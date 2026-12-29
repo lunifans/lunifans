@@ -1,0 +1,34 @@
+---
+import { day, richText, pdfURL, type Work } from '../site';
+interface Props {
+  works: Work[];
+  recent?: boolean;
+}
+const { works, recent } = Astro.props;
+---
+
+<ul class="entries">
+  {works.map((work) => (
+    <li>
+      <a class="entry" href={work.url}>
+        <span class="entry-title" set:html={richText(work.title)} />
+        <time datetime={work.date}>
+          {day(work.date)
+            .slice(recent ? 0 : 5)
+            .replaceAll('-', '.')}
+        </time>
+        {recent && work.summary && <span class="summary" set:html={richText(work.summary)} />}
+      </a>
+      {work.pdf && (
+        <a
+          class="format"
+          href={pdfURL(work)}
+          title={work.title + ' · ' + work.pdf.pages + ' 页'}
+          aria-label={'阅读 ' + work.title + ' 的 PDF'}
+        >
+          PDF
+        </a>
+      )}
+    </li>
+  ))}
+</ul>

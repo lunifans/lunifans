@@ -1,9 +1,3 @@
-.bundle
-.sass-cache
-Gemfile.lock
-_site
-*.gem
-
 /node_modules
 .astro/
 dist/

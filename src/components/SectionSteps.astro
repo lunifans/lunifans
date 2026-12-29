@@ -1,0 +1,15 @@
+---
+import ChevronLeft from '@lucide/astro/icons/chevron-left';
+import ChevronRight from '@lucide/astro/icons/chevron-right';
+---
+
+<nav class="section-steps" aria-label="章节跳转" hidden>
+  <a data-step="-1">
+    <ChevronLeft size={15} />
+    上一节
+  </a>
+  <a data-step="1">
+    下一节
+    <ChevronRight size={15} />
+  </a>
+</nav>

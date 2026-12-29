@@ -1,0 +1,28 @@
+---
+import { day, richText, pdfURL, type Work } from '../site';
+interface Props {
+  works: Work[];
+  short?: boolean;
+}
+const { works, short } = Astro.props;
+---
+
+<ul class:list={['books', { compact: short }]}>
+  {works.map((book) => (
+    <li>
+      <a class="book" href={book.url}>
+        {book.cover && <img width="120" height="180" alt="" src={book.cover} />}
+        <span class="book-label">
+          <span class="entry-title" set:html={richText(book.title)} />
+          {!short && book.summary && <span class="summary" set:html={richText(book.summary)} />}
+          <time datetime={book.date}>{day(book.date).replaceAll('-', '.')}</time>
+        </span>
+      </a>
+      {book.pdf && (
+        <a href={pdfURL(book)} class="book-pdf" aria-label={'阅读 ' + book.title + ' 的 PDF'}>
+          PDF · {book.pdf.pages} 页
+        </a>
+      )}
+    </li>
+  ))}
+</ul>

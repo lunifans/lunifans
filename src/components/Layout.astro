@@ -1,0 +1,121 @@
+---
+import Search from '@lucide/astro/icons/search';
+import X from '@lucide/astro/icons/x';
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
+import Rss from '@lucide/astro/icons/rss';
+import { user } from '../site';
+import '../styles/site.css';
+interface Props {
+  title?: string;
+  description?: string;
+  section?: string;
+  image?: string | null;
+  wide?: boolean;
+}
+const { title, description, section, image, wide } = Astro.props;
+const fullTitle = title ? title + ' · ' + user.name : user.name;
+const about = description || [user.name, user.location, user.bio].filter(Boolean).join(' · ');
+const canonical = new URL(Astro.url.pathname.replace(/\/$/, ''), Astro.site);
+const tabs = [
+  ['/', '首页'],
+  ['/articles', '文章'],
+  ['/books', '书籍'],
+  ['/posts', '推文'],
+];
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={about} />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={about} />
+    <meta property="og:url" content={canonical} />
+    {(image || user.avatar) && (
+      <meta property="og:image" content={new URL((image || user.avatar)!, Astro.site).href} />
+    )}
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" type="application/rss+xml" title={user.name} href="/feed.xml" />
+    {user.avatar && <link rel="icon" href={user.avatar} />}
+    <slot name="head" />
+  </head>
+  <body class:list={[{ wide }]}>
+    <a class="skip" href="#main">
+      跳到正文
+    </a>
+    <header class="mast frame">
+      <a class="brand" href="/" aria-label="Lunifans 首页">
+        {user.avatar && <img src={user.avatar} width="42" height="42" alt="" />}
+        <span>
+          {user.name}
+          {!section && <small>{[user.location, user.bio].filter(Boolean).join(' · ')}</small>}
+        </span>
+      </a>
+      <nav aria-label="主导航">
+        {tabs.map(([url, label]) => (
+          <a href={url} aria-current={(section || '/') === url ? 'page' : undefined}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      <button
+        class="btn icon-btn"
+        id="open-search"
+        aria-label="搜索"
+        title="搜索 ( / )"
+        aria-haspopup="dialog"
+      >
+        <Search size={18} />
+      </button>
+    </header>
+    <main id="main" class="frame">
+      <slot />
+    </main>
+    <footer class="foot frame">
+      <span>
+        © {new Date().getFullYear()} {user.name}
+      </span>
+      <a href={user.url}>
+        芥子环 <ArrowUpRight size={14} />
+      </a>
+      <a href={'https://github.com/' + user.username}>
+        GitHub <ArrowUpRight size={14} />
+      </a>
+      <a href="/feed.xml" aria-label="RSS 订阅" title="RSS 订阅">
+        <Rss size={15} />
+      </a>
+    </footer>
+    <dialog id="search" aria-label="搜索" class="dialog">
+      <div>
+        <header class="query">
+          <Search size={19} />
+          <input
+            type="search"
+            placeholder="搜索文章、书籍和推文"
+            aria-label="搜索关键词"
+            autocomplete="off"
+            autofocus
+          />
+          <button class="btn icon-btn" aria-label="关闭" data-close>
+            <X size={19} />
+          </button>
+        </header>
+        <section>
+          <p role="status"></p>
+          <ul></ul>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="photo" aria-label="查看图片">
+      <button class="btn icon-btn" aria-label="关闭图片" data-close>
+        <X size={21} />
+      </button>
+    </dialog>
+    <script src="../interactions.ts"></script>
+  </body>
+</html>

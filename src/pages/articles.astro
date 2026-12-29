@@ -1,0 +1,16 @@
+---
+import Layout from '../components/Layout.astro';
+import Articles from '../components/Articles.astro';
+import { articles, day } from '../site';
+const years = [...new Set(articles.map((a) => day(a.date).slice(0, 4)))];
+---
+
+<Layout title="文章" section="/articles">
+  <h1 class="page-title">文章</h1>
+  {years.map((year) => (
+    <section class="year">
+      <h2>{year}</h2>
+      <Articles works={articles.filter((a) => day(a.date).startsWith(year))} />
+    </section>
+  ))}
+</Layout>

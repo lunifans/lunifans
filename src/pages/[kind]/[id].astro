@@ -1,0 +1,141 @@
+---
+import { readFile } from 'node:fs/promises';
+import SectionSteps from '../../components/SectionSteps.astro';
+import Layout from '../../components/Layout.astro';
+import Pdf from '../../components/Pdf.astro';
+import List from '@lucide/astro/icons/list';
+import FileText from '@lucide/astro/icons/file-text';
+import X from '@lucide/astro/icons/x';
+import ChevronRight from '@lucide/astro/icons/chevron-right';
+import ChevronLeft from '@lucide/astro/icons/chevron-left';
+import { articles, books, user, richText, pdfURL, day, type Work } from '../../site';
+import '../../styles/reading.css';
+export function getStaticPaths() {
+  return [...articles, ...books].map((work) => ({
+    params: { kind: work.kind === 'book' ? 'b' : 'a', id: work.id },
+    props: { work },
+  }));
+}
+interface Props {
+  work: Work;
+}
+const { work } = Astro.props;
+const book = work.kind === 'book',
+  section = book ? '/books' : '/articles';
+const html = work.html ? await readFile('.cache/site/content/' + work.id + '.html', 'utf8') : '';
+const outline = work.toc.length > 1;
+const siblings = book ? books : articles;
+const index = siblings.findIndex((w) => w.id === work.id);
+const next = siblings[index + 1],
+  prev = siblings[index - 1];
+---
+
+<Layout
+  title={work.title}
+  description={work.summary || work.title}
+  section={section}
+  image={work.cover}
+  wide={outline}
+>
+  <Fragment slot="head">
+    {work.math && <link rel="stylesheet" href={work.math} />}
+    {work.pdf && <script is:inline data-only={work.html ? 'no' : 'yes'}>
+      if (
+        document.currentScript.dataset.only === 'yes' ||
+        new URLSearchParams(location.search).get('view') === 'pdf'
+      ) {
+        document.documentElement.dataset.format = 'pdf';
+      }
+    </script>}
+  </Fragment>
+  <div class:list={['reading', { outlined: outline }]} data-key={'read:' + work.url + ':' + work.revision}>
+    {outline && (
+      <aside class="toc">
+        <nav class="chapter-list" aria-label="目录">
+          <h2>目录</h2>
+          {work.toc.map((h) => (
+            <a href={'#' + encodeURIComponent(h.id)} data-level={h.level}>
+              {h.title}
+            </a>
+          ))}
+        </nav>
+        {book && <SectionSteps />}
+      </aside>
+    )}
+    <article class="paper">
+      <header class="paper-head">
+        <h1 set:html={richText(work.title)} />
+        <div class="byline">
+          <a href="/">{user.name}</a>
+          <time datetime={work.date}>{day(work.date).replaceAll('-', '.')}</time>
+          {work.pdf && (
+            <a class="pdf-link" href={pdfURL(work)}>
+              <FileText size={16} />
+              PDF · {work.pdf.pages} 页
+            </a>
+          )}
+        </div>
+      </header>
+      {outline && (
+        <div class="reading-bar">
+          <button class="btn contents-toggle" aria-haspopup="dialog" id="open-toc">
+            <List size={17} />
+            目录
+          </button>
+          {book && <SectionSteps />}
+        </div>
+      )}
+      {work.html ? (
+        <div class="prose" set:html={html} />
+      ) : (
+        work.pdf && (
+          <a
+            class="back"
+            href={
+              'https://rinspace.com/api/publications/' +
+              work.kind +
+              '/' +
+              work.id +
+              '/pdf/' +
+              work.pdf.version +
+              '/' +
+              work.pdf.sha256 +
+              '/file'
+            }
+          >
+            打开 PDF
+          </a>
+        )
+      )}
+      <nav class="neighbours" aria-label={book ? '其他书籍' : '其他文章'}>
+        {prev && (
+          <a href={prev.url}>
+            <ChevronLeft size={16} />
+            <span set:html={richText(prev.title)} />
+          </a>
+        )}
+        {next && (
+          <a href={next.url} class="next-work">
+            <span set:html={richText(next.title)} />
+            <ChevronRight size={16} />
+          </a>
+        )}
+      </nav>
+    </article>
+  </div>
+  {outline && (
+    <dialog id="directory" aria-label="作品目录" class="sheet" data-side="left">
+      <div>
+        <header>
+          目录
+          <button class="btn icon-btn" data-close aria-label="关闭目录">
+            <X size={18} />
+          </button>
+        </header>
+        <section class="chapter-list"></section>
+      </div>
+    </dialog>
+  )}
+  {work.pdf && <Pdf work={work} />}
+  <script src="../../reading.ts"></script>
+</Layout>

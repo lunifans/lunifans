@@ -1,10 +1,17 @@
 # Lunifans
 
-[lunifans.com](https://lunifans.com/) 的个人主页由 Astro 生成，托管在 GitHub Pages。资料和作品由 [@lunifans](https://rinspace.com/@lunifans) 维护。站内搜索与栏目切换在浏览器本地完成，原文、章节和互动留在芥子环。
+[lunifans.com](https://lunifans.com/) 是 [@lunifans](https://rinspace.com/@lunifans) 的静态个人主页。Astro 生成页面，Basecoat 和 Tailwind CSS 提供界面组件与样式，GitHub Pages 托管。
+
+## 阅读
+
+- [文章](https://lunifans.com/articles)、[书籍](https://lunifans.com/books)、[推文](https://lunifans.com/posts) 分别使用 `/a/<id>`、`/b/<id>`、`/p/<id>`。ID 与芥子环一致，按字符串处理。
+- 标题打开站内正文。书籍按出版顺序合并各节，目录可以直接定位。阅读进度按版本保存在当前浏览器。
+- 有两个版本的作品可以切换到 PDF。只有 PDF 的作品默认打开阅读器。支持查找、书签、下载和[按页分享](https://lunifans.com/b/289/?view=pdf#page=6)。
+- 推文列表展示原文和配图，点击时间进入单条推文。按 `/` 搜索标题、摘要、标签和推文。订阅地址为 [feed.xml](https://lunifans.com/feed.xml)。
 
 ## 本地运行
 
-使用 Node.js 24 和 npm。在项目根目录运行以下命令。
+使用 Node.js 24 和 npm。首次同步需要访问芥子环的公开接口。
 
 ```sh
 npm ci
@@ -12,19 +19,18 @@ npm test
 npm run sync
 npm run check
 npm run build
+npm run verify
 npm run preview
 ```
 
-日常开发可以在同步后运行 `npm run dev`。重新运行 `npm run sync` 获取最新公开数据。构建输出在 `dist/`，发布时仅上传此目录。
+同步后运行 `npm run dev` 启动开发服务器。`npm run verify` 检查生成页面的链接、锚点、站点地图和 RSS。
 
-## 更新
+## 数据与发布
 
-仓库使用 GitHub Pages 的 GitHub Actions 来源。保留根目录的 `CNAME`。仅启用 `.github/workflows/pages.yml` 这一条发布流程。主分支推送、手动运行以及每六小时的定时任务都会重新生成站点。GitHub 可能延迟定时任务，公开仓库长期无活动时也可能暂停任务。同步失败不会覆盖上次成功发布的站点。
+构建时匿名读取公开资料、已发布作品和本人公开推文。同步程序核对作者、发布状态和版本，清理原文 HTML，保留公式、图表与引用。转发、对其他账号的回复和非公开内容不收录。推文的内容警告在页面上折叠，搜索和 RSS 只列警告文字。
 
-## 公开数据
+网页正文、配图、字体、搜索索引和 PDF.js 阅读器随站点发布。打开 PDF 时，浏览器从芥子环请求该公开版本的文件并核对长度与 SHA-256。若芥子环暂时不可用，网页正文仍可阅读。少量旧文的原图链接已失效，构建时从校验通过的同版 PDF 提取尺寸唯一匹配的插图。
 
-- 从芥子环读取昵称、头像、个人简介和资料中的位置。校验用户名与固定 UID，只写出展示所需字段。
-- 按作者分页获取公开文章和书籍，过滤非本人及未发布作品，按发布日期倒序展示。RSS 包含文章和书籍。
-- 推文取最近一页公开记录，过滤以提及开头的回复以及带内容警告的推文。正文提取为纯文本。
-- 图片在构建时压缩为 WebP，中文字体只保留页面用到的字形，字体与图标许可随站点发布。图片不可用时仍保留作品入口。
-- 不使用登录令牌。旧博客和 `_posts` 不参与生成。资料、作品或可见性变更要等下次成功构建才会在主页反映。
+推送到 `main`、手动运行或每六小时的定时任务均会触发 [GitHub Actions](https://github.com/lunifans/lunifans/actions/workflows/pages.yml)。只有通过检查的 `dist/` 会发布。修改、删除或变更可见性的内容在下一次成功部署后更新。需要立即同步时，可手动运行工作流。保留根目录的 `CNAME`。
+
+界面使用 Basecoat、Lucide、Noto SC 和 KaTeX，正文保留 MathJax 排版。第三方许可随构建产物分发。

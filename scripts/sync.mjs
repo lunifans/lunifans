@@ -1,61 +1,86 @@
 import { mkdir, writeFile, rm, rename, copyFile } from 'node:fs/promises';
-import sharp from 'sharp';
-import { fetchHome } from './rinspace.mjs';
+import { createHash } from 'node:crypto';
+import { fetchHome, origin, publication } from './rinspace.mjs';
+import { renderPost, renderWork } from './content.mjs';
+import { pool, request, saveImage, publishedFigures } from './media.mjs';
 
-async function request(url, image = false) {
-  for (const attempt of [1, 2, 3]) {
+const read = (path) => request(origin + path);
+const data = await fetchHome(read);
+const works = [...data.articles, ...data.books];
+const paths = new Set([...works, ...data.tweets].map((item) => item.url));
+const root = '.cache/next',
+  pub = root + '/public';
+await rm(root, { recursive: true, force: true });
+for (const dir of ['public/media', 'public/math', 'content'])
+  await mkdir(root + '/' + dir, { recursive: true });
+await copyFile('CNAME', pub + '/CNAME');
+const assets = new Map();
+const image = (url, width) => {
+  if (!url) return null;
+  const key = width + ' ' + url;
+  if (!assets.has(key)) assets.set(key, saveImage(pub, url, width));
+  return assets.get(key);
+};
+
+data.user.avatar = await image(data.user.avatar, 192);
+await pool(data.tweets, 3, async (post) => {
+  Object.assign(post, renderPost(post.content, paths));
+  delete post.content;
+  if (post.warning) post.text = post.warning;
+  for (const m of post.media) {
     try {
-      const response = await fetch(url, {
-        headers: { 'User-Agent': 'lunifans.com static build', Accept: image ? 'image/*' : 'application/json' },
-        redirect: 'error', signal: AbortSignal.timeout(20000)
-      });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      if (!image) return await response.json();
-      if (!/^image\/(jpeg|png|webp|avif|gif)\b/i.test(response.headers.get('content-type') || '')) throw new Error('Unexpected media type');
-      const chunks = [];
-      let bytes = 0;
-      for await (const chunk of response.body) {
-        bytes += chunk.length;
-        if (bytes > 12 * 1024 * 1024) throw new Error('Image too large');
-        chunks.push(chunk);
-      }
-      return Buffer.concat(chunks);
+      m.src = await image(m.src, 1920);
     } catch (error) {
-      if (attempt === 3) throw error;
-      await new Promise(resolve => setTimeout(resolve, attempt * 850));
+      if (!/^HTTP (404|410)$/.test(error.message)) throw error;
+      console.warn('Image no longer available', post.url);
+      m.src = null;
     }
   }
-}
-
-const data = await fetchHome(path => request('https://rinspace.com' + path));
-const staging = '.cache/next';
-await rm(staging, {recursive:true, force:true});
-await mkdir(staging + '/media', {recursive:true});
-await copyFile('CNAME', staging + '/CNAME');
-async function picture(url, name, width) {
-  if (!url) return null;
-  const filename = '/media/' + name + '.webp';
-  try {
-    const source = await request(url, true);
-    await sharp(source, {limitInputPixels: 30_000_000}).rotate()
-      .resize({width, withoutEnlargement:true}).webp({quality:84}).toFile(staging + filename);
-    return filename;
-  } catch (error) {
-    console.warn('Skipping optional artwork', name, error.message);
-    return null;
+});
+console.log(works.length, 'publications and', data.tweets.length, 'posts');
+await pool(works, 3, async (work) => {
+  const { pages, pdf, commit } = await publication(work, read);
+  work.cover = await image(work.cover, 448);
+  work.pdf = pdf;
+  work.revision = commit || pdf?.sha256 || work.date;
+  work.toc = [];
+  work.html = pages.length > 0;
+  work.math = null;
+  if (!work.html) return;
+  const result = renderWork(work, pages, commit, paths);
+  if (!result.html.trim()) throw Error('Empty HTML for ' + work.url);
+  work.toc = result.toc;
+  if (result.links.length) console.warn('Unresolved source references', work.url, result.links.length);
+  if (result.css) {
+    work.math = '/math/' + createHash('sha256').update(result.css).digest('hex').slice(0, 20) + '.css';
+    await writeFile(pub + work.math, result.css);
   }
-}
-
-data.user.avatar = await picture(data.user.avatar, 'lunifans', 240);
-const queue = [
-  ...data.books.map(book => async () => { book.cover = await picture(book.cover, 'book-' + book.id, 410); }),
-  ...data.tweets.map((tweet,i) => async () => { tweet.image = await picture(tweet.image, 'note-' + i, 320); }),
-];
-async function worker() {
-  while (queue.length) await queue.shift()();
-}
-await Promise.all([worker(),worker()]);
-await rm('.cache/public', {recursive:true, force:true});
-await rename(staging,'.cache/public');
-await writeFile('.cache/site.json', JSON.stringify(data,null,2) + '\n');
-console.log(data.articles.length, 'articles,', data.books.length, 'books,', data.tweets.length, 'public notes');
+  let fallback;
+  await pool(result.pictures, 2, async (picture) => {
+    try {
+      picture.src = await image(picture.url, 2200);
+    } catch (error) {
+      if (!pdf || !picture.url.startsWith(origin + '/repos/') || !/^\d+x\d+$/.test(picture.size)) throw error;
+      fallback ??= publishedFigures(pub, work);
+      picture.src = (await fallback).get(picture.size);
+      if (!picture.src) throw error;
+      console.log(work.url, 'recovered published figure', picture.size);
+    }
+  });
+  const html = result.html.replace(
+    /src="data-image-(\d+)"/g,
+    (_, idx) => 'src="' + result.pictures[+idx].src + '"',
+  );
+  await writeFile(root + '/content/' + work.id + '.html', html);
+  console.log(work.url, work.toc.length, 'headings', result.pictures.length, 'figures');
+});
+await writeFile(root + '/site.json', JSON.stringify(data, null, 2) + '\n');
+await rm('.cache/site', { recursive: true, force: true });
+await rename(root, '.cache/site');
+console.log(
+  'Synced',
+  works.filter((w) => w.html).length,
+  'HTML and',
+  works.filter((w) => w.pdf).length,
+  'PDF editions',
+);

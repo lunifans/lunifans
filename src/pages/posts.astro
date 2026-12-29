@@ -1,0 +1,10 @@
+---
+import Layout from '../components/Layout.astro';
+import Posts from '../components/Posts.astro';
+import { tweets } from '../site';
+---
+
+<Layout title="推文" section="/posts">
+  <h1 class="page-title">推文</h1>
+  <Posts posts={tweets} />
+</Layout>

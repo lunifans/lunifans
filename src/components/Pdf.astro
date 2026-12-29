@@ -1,0 +1,113 @@
+---
+import { type Work } from '../site';
+import ArrowLeft from '@lucide/astro/icons/arrow-left';
+import List from '@lucide/astro/icons/list';
+import Minus from '@lucide/astro/icons/minus';
+import Plus from '@lucide/astro/icons/plus';
+import Download from '@lucide/astro/icons/download';
+import Search from '@lucide/astro/icons/search';
+import X from '@lucide/astro/icons/x';
+import ChevronUp from '@lucide/astro/icons/chevron-up';
+import ChevronDown from '@lucide/astro/icons/chevron-down';
+import MoveHorizontal from '@lucide/astro/icons/move-horizontal';
+interface Props {
+  work: Work;
+}
+const { work } = Astro.props;
+const pdf = work.pdf!;
+const back = work.html
+  ? [work.url, '正文']
+  : work.kind === 'article'
+    ? ['/articles', '文章']
+    : ['/books', '书籍'];
+---
+
+<div
+  id="pdf"
+  data-kind={work.kind}
+  data-id={work.id}
+  data-sha={pdf.sha256}
+  data-version={pdf.version}
+  data-bytes={pdf.bytes}
+  data-pages={pdf.pages}
+>
+  <header class="pdf-top">
+    <a href={back[0]} id="pdf-back">
+      <ArrowLeft size={17} />
+      {back[1]}
+    </a>
+    <span id="pdf-title" title={work.title}>
+      {work.title}
+    </span>
+    <a id="pdf-download" aria-label="下载 PDF" title="下载 PDF" hidden>
+      <Download size={18} />
+      <span>下载</span>
+    </a>
+  </header>
+  <div class="tools" role="group" aria-label="PDF 阅读工具">
+    <button id="bookmarks" class="btn" aria-haspopup="dialog" disabled>
+      <List size={17} />
+      目录
+    </button>
+    <div class="pager">
+      <button class="btn icon-btn" id="previous" title="上一页" aria-label="上一页">
+        <ChevronUp size={17} />
+      </button>
+      <input type="text" inputmode="numeric" id="page-number" value="1" aria-label="页码" size="3" />
+      <span> / {pdf.pages}</span>
+      <button class="btn icon-btn" id="next" title="下一页" aria-label="下一页">
+        <ChevronDown size={17} />
+      </button>
+    </div>
+    <div class="zoom">
+      <button class="btn icon-btn" id="minus" aria-label="缩小" title="缩小">
+        <Minus size={17} />
+      </button>
+      <button class="btn fit" id="fit" aria-label="适合宽度" title="适合宽度">
+        <MoveHorizontal size={16} />
+        <span>适宽</span>
+      </button>
+      <button class="btn icon-btn" id="plus" aria-label="放大" title="放大">
+        <Plus size={17} />
+      </button>
+      <button class="btn icon-btn" id="find" aria-label="在 PDF 中查找" title="在 PDF 中查找">
+        <Search size={17} />
+      </button>
+    </div>
+  </div>
+  <div class="findbar" hidden>
+    <input type="search" aria-label="查找文字" placeholder="在 PDF 中查找" />
+    <span role="status"></span>
+    <button class="btn icon-btn" id="find-back" aria-label="上一个结果">
+      <ChevronUp size={17} />
+    </button>
+    <button class="btn icon-btn" id="find-forward" aria-label="下一个结果">
+      <ChevronDown size={17} />
+    </button>
+    <button class="btn icon-btn" id="find-close" aria-label="关闭查找">
+      <X size={17} />
+    </button>
+  </div>
+  <div class="viewport">
+    <div id="pdf-scroll" tabindex="0" aria-label="PDF 阅读区">
+      <div class="pdfViewer"></div>
+    </div>
+    <div class="pdf-message" role="status">
+      <p>正在载入 PDF…</p>
+      <a href="" hidden>
+        重试
+      </a>
+    </div>
+  </div>
+  <dialog id="pdf-directory" class="sheet" data-side="left" aria-label="PDF 目录">
+    <div>
+      <header>
+        目录
+        <button class="btn icon-btn" aria-label="关闭目录" data-close>
+          <X size={18} />
+        </button>
+      </header>
+      <section class="chapter-list"></section>
+    </div>
+  </dialog>
+</div>
