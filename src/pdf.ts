@@ -192,7 +192,7 @@ export async function openPDF() {
     button('find').focus();
   };
   function find(repeat = false, back = false) {
-    info.textContent = '';
+    if (!repeat) info.textContent = '';
     eventBus.dispatch('find', {
       source: bar,
       type: repeat ? 'again' : '',
@@ -212,15 +212,16 @@ export async function openPDF() {
   button('find-close').onclick = close;
   button('find-back').onclick = () => find(true, true);
   button('find-forward').onclick = () => find(true);
-  eventBus.on(
-    'updatefindmatchescount',
-    ({ matchesCount: m }: { matchesCount: { current: number; total: number } }) => {
-      info.textContent = m.current + ' / ' + m.total;
-    },
-  );
-  eventBus.on('updatefindcontrolstate', ({ state }: { state: number }) => {
-    if (state === 1) info.textContent = '未找到';
-  });
+  // PDF.js reports indexing progress and selection changes on different events.
+  type SearchUpdate = { matchesCount: { current: number; total: number }; state?: number; rawQuery?: string };
+  function updateCount({ matchesCount: m, state, rawQuery }: SearchUpdate) {
+    if (rawQuery !== undefined && rawQuery !== query.value) return;
+    if (!query.value) info.textContent = '';
+    else if (state === ui.FindState.NOT_FOUND) info.textContent = '未找到';
+    else if (state !== ui.FindState.PENDING && m.total) info.textContent = m.current + ' / ' + m.total;
+  }
+  eventBus.on('updatefindmatchescount', updateCount);
+  eventBus.on('updatefindcontrolstate', updateCount);
   document.addEventListener('keydown', (event) => {
     if (document.querySelector('dialog[open]')) return;
     if ((event.ctrlKey || event.metaKey) && event.key === 'f') {

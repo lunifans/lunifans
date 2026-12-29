@@ -45,6 +45,13 @@ const next = siblings[index + 1],
         new URLSearchParams(location.search).get('view') === 'pdf'
       ) {
         document.documentElement.dataset.format = 'pdf';
+        // Fetch both modules while the browser parses the rest of a long book.
+        for (const src of ['/pdfjs/build/pdf.min.mjs', '/pdfjs/web/pdf_viewer.mjs']) {
+          const link = document.createElement('link');
+          link.rel = 'modulepreload';
+          link.href = src;
+          document.head.append(link);
+        }
       }
     </script>}
   </Fragment>
