@@ -3,3 +3,8 @@
 Gemfile.lock
 _site
 *.gem
+
+/node_modules
+.astro/
+dist/
+.cache/

@@ -1,0 +1,143 @@
+---
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right';
+import ArrowRight from '@lucide/astro/icons/arrow-right';
+import Search from '@lucide/astro/icons/search';
+import Rss from '@lucide/astro/icons/rss';
+import X from '@lucide/astro/icons/x';
+import Book from '@lucide/astro/icons/book-open';
+import katex from 'katex';
+import {user,articles,books,tweets} from '../../.cache/site.json';
+import Surface from '../components/Surface.astro';
+import '../styles/home.css';
+
+const date = (iso:string) => new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Shanghai'}).format(new Date(iso)).replaceAll('-', '.');
+const sections = [['home','首页'],['articles','文章'],['books','书籍'],['notes','推文']];
+const description = [user.name, user.location, articles.length+' 篇文章', books.length+' 本书'].filter(Boolean).join(' · ');
+const titleParts = (title:string) => title.split(/(\$[^$]+\$)/gu).map(text=>{
+  if (text.length > 2 && text.startsWith('$') && text.endsWith('$')) {
+    return {math:katex.renderToString(text.slice(1,-1), {output:'mathml', trust:false,throwOnError:false,maxExpand:100,maxSize:6})};
+  }
+  return {text};
+});
+---
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content={description}/>
+  <meta name="theme-color" content="#faf9f5"/>
+  <meta property="og:title" content={user.name}/>
+  <meta property="og:description" content={description}/>
+  {user.avatar && <meta property="og:image" content={new URL(user.avatar, Astro.site).href}/>}
+  <link rel="canonical" href={Astro.site}/>
+  <link rel="alternate" type="application/rss+xml" title={user.name} href="/feed.xml"/>
+  <link rel="icon" href="/mark.svg"/>
+  <title>{user.name}</title>
+  <script is:inline>
+    function currentSection() {
+      const key = location.hash.slice(1);
+      return ['articles','books','notes'].includes(key) ? key : 'home';
+    }
+    document.documentElement.dataset.view = currentSection();
+  </script>
+</head>
+<body>
+  <header class="frame flex items-center">
+    <a class="mark" href="#home" aria-label={user.name + ' 首页'}><img src="/mark.svg" width="42" height="42" alt=""/></a>
+    <nav aria-label="主导航" class="flex items-center">
+      {sections.map(([id,label])=><a href={'#'+id} data-nav={id}>{label}</a>)}
+    </nav>
+    <div class="tools ml-auto flex items-center">
+      <button type="button" id="open-search" class="flex items-center" aria-label="搜索作品" aria-haspopup="dialog"><Search size={18}/><span>搜索</span><kbd>/</kbd></button>
+      <a class="feed" href="/feed.xml" aria-label="RSS 订阅" title="RSS 订阅"><Rss size={18}/></a>
+    </div>
+  </header>
+  <main class="frame">
+    <section id="home" class="identity" aria-label="个人资料">
+      <div class="author">
+        <div class="signature flex items-center">
+          {user.avatar && <img src={user.avatar} alt="" width="86" height="86"/>}
+          <h1>{user.name}</h1>
+        </div>
+        <div class="profile-line flex flex-wrap items-center">
+          {user.location && <span>{user.location}</span>}
+          {user.bio && <span>{user.bio}</span>}
+        </div>
+        <div class="links flex items-center">
+          <a href={user.url}>芥子环 <ArrowUpRight size={16}/></a>
+          <a href={'https://github.com/'+user.username}>GitHub <ArrowUpRight size={16}/></a>
+        </div>
+      </div>
+      <Surface/>
+    </section>
+    <div class="contents">
+      <section id="articles" aria-labelledby="article-title">
+        <div class="section-heading">
+          <h2 id="article-title"><span class="short">近期文章</span><span class="full">文章</span><sup>{articles.length}</sup></h2>
+          <a href="#articles" class="more">全部文章 <ArrowRight size={16}/></a>
+        </div>
+        <ul class="article-list">
+          {articles.map(article=><li data-entry="文章" data-key={[article.title,article.summary,...article.tags].join(' ')}>
+            <a href={article.url}>
+              <div class="row-title">
+                <h3>{titleParts(article.title).map(part=>part.math ? <span set:html={part.math}/> : part.text)}</h3>
+                <time datetime={article.date}>{date(article.date)}</time>
+              </div>
+              {(article.tags[0] || article.summary) && <div class="excerpt">
+                {article.tags[0] && <span class="topic">{article.tags[0]}</span>}
+                {article.summary && <span class="truncate">{titleParts(article.summary).map(part=>part.math ? <span set:html={part.math}/> : part.text)}</span>}
+              </div>}
+            </a>
+          </li>)}
+        </ul>
+      </section>
+      <section id="books" aria-labelledby="book-title">
+        <div class="section-heading">
+          <h2 id="book-title"><span class="short">书架</span><span class="full">书籍</span><sup>{books.length}</sup></h2>
+          <a href="#books" class="more">全部书籍 <ArrowRight size={16}/></a>
+        </div>
+        <ul class="shelf">
+          {books.map(book=><li data-entry="书籍" data-key={[book.title,book.summary,...book.tags].join(' ')}>
+            <a href={book.url}>
+              <div class="cover">{book.cover ? <img src={book.cover} width="200" height="300" alt=""/> : <Book size={32}/>}</div>
+              <h3>{book.title}</h3>
+              <p class="full">{book.summary}</p>
+            </a>
+          </li>)}
+        </ul>
+      </section>
+      <section id="notes" aria-labelledby="notes-title">
+        <div class="section-heading">
+          <h2 id="notes-title"><span class="short">最近推文</span><span class="full">推文</span></h2>
+          <a href="#notes" class="more">更多推文 <ArrowRight size={16}/></a>
+        </div>
+        <ul class="notes-list">
+          {tweets.map(tweet=><li>
+            <a href={tweet.url}>
+              {tweet.image && <img src={tweet.image} alt="" width="70" height="52" loading="lazy"/>}
+              <div>
+                <p>{tweet.text || '图片推文'}</p>
+                <time datetime={tweet.date}>{date(tweet.date)}</time>
+              </div>
+              <ArrowUpRight class="ml-auto shrink-0" size={16}/>
+            </a>
+          </li>)}
+        </ul>
+        <a href={user.url+'?tab=tweet'} class="full source">在芥子环查看全部推文 <ArrowUpRight size={16}/></a>
+      </section>
+    </div>
+  </main>
+  <footer class="frame flex items-center justify-between"><span>© {new Date().getFullYear()} {user.name}</span><a href={user.url}>@{user.username} <ArrowUpRight size={14}/></a></footer>
+  <dialog id="search" aria-label="作品搜索">
+    <div class="search-bar flex items-center gap-3">
+      <Search size={20}/>
+      <input aria-label="搜索文章和书籍" placeholder="搜索文章、书名或标签" type="search" autocomplete="off" autofocus />
+      <button aria-label="关闭搜索" id="close"><X size={22}/></button>
+    </div>
+    <ul id="results" aria-label="搜索结果"></ul>
+    <p role="status" hidden>没有匹配的作品</p>
+  </dialog>
+  <script src="../navigation.ts"></script>
+</body>
+</html>

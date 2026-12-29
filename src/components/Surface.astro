@@ -1,0 +1,57 @@
+---
+// Orthographic view of a torus. Split the parametric curves where the
+// surface normal changes sign, so that the nearer grid reads as solid ink.
+const tau = Math.PI * 2;
+const s = 0.46;
+const c = Math.sqrt(1 - s*s);
+const turn = -0.24;
+function project(u: number, v: number) {
+  const r = 134 + 46 * Math.cos(v);
+  const x = r * Math.cos(u);
+  const y = r * Math.sin(u) * s - 46 * Math.sin(v) * c;
+  return {
+    x: 245+x*Math.cos(turn)-y*Math.sin(turn),
+    y: 147+y*Math.cos(turn)+x*Math.sin(turn),
+    front: Math.cos(v)*Math.sin(u)*c + Math.sin(v)*s >= 0,
+  };
+}
+
+function curve(fixed: number, ring: boolean, front = true) {
+  const pieces = [];
+  let draw = false;
+  const count = ring ? 108 : 56;
+  for (let i = 0; i <= count; i++) {
+    const t = tau * i/count;
+    const p = ring ? project(t,fixed) : project(fixed,t);
+    if (p.front === front) {
+      pieces.push((draw ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1));
+      draw = true;
+    } else draw = false;
+  }
+  return pieces.join('');
+}
+const grid = (n: number, ring: boolean) => Array.from({length:n}, (_,i) => curve(i*tau/n,ring)).join('');
+const parallel = 1.24, meridian = 2.35;
+const point = project(meridian, parallel);
+const a = project(0.52, parallel);
+const b = project(meridian, 5.98);
+---
+<svg viewBox="0 0 490 297" class="surface" fill="none" aria-hidden="true">
+  <g stroke="#23685e" stroke-width=".65" stroke-dasharray="4 5" opacity=".45">
+    <path d="M16 203L468 92M215 9L277 284M43 86L435 205"/>
+    <ellipse cx="245" cy="147" rx="208" ry="89" transform="rotate(-14 245 147)"/>
+  </g>
+  <g stroke="#23685e" stroke-width=".7" stroke-linecap="round">
+    <path d={grid(32,true)} opacity=".78"/>
+    <path d={grid(80,false)} opacity=".83"/>
+    <path d={curve(parallel,true)+curve(meridian,false)} stroke="#B85136" stroke-width="2"/>
+    <path d={curve(parallel,true,false)+curve(meridian,false,false)} stroke="#B85136" stroke-width="1" stroke-dasharray="3 4"/>
+    <path d={`M${a.x} ${a.y} L434 52 h18 M${b.x} ${b.y} L94 271 H74`} stroke="#B85136" stroke-width=".9"/>
+    <path d={`M${point.x} ${point.y} L97 59 H73`} stroke-width=".9"/>
+  </g>
+  { [a,b].map(p=><circle cx={p.x} cy={p.y} r="3" fill="#B85136" />) }
+  <circle cx={point.x} cy={point.y} r="4" stroke="#faf9f5" stroke-width="1.6" fill="#202c2b"/>
+  <g font-family="Georgia,serif" font-size="21" font-style="italic" fill="#B85136">
+    <text x="458" y="56">α</text><text x="55" y="276">β</text><text x="54" y="65" fill="#23685e">P</text>
+  </g>
+</svg>

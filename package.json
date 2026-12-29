@@ -1,0 +1,31 @@
+{
+  "name": "lunifans-home",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "dev": "node scripts/fonts.mjs && astro dev",
+    "build": "node scripts/fonts.mjs && astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "node --test scripts/*.test.mjs"
+  },
+  "dependencies": {
+    "@astrojs/check": "0.9.12",
+    "@fontsource-variable/newsreader": "6.0.2",
+    "@fontsource/noto-sans-sc": "6.0.0",
+    "@fontsource/noto-serif-sc": "6.0.0",
+    "@lucide/astro": "1.96.0",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.5.3",
+    "katex": "0.19.4",
+    "parse5": "8.1.1",
+    "sharp": "0.35.6",
+    "subset-font": "2.10.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3"
+  }
+}
