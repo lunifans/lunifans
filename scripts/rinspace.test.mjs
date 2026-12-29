@@ -1,21 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { articleHTML, publication, fetchHome, notes, pictureURL, profile, works } from './rinspace.mjs';
+import { publication, fetchHome, notes, pictureURL, profile, works } from './rinspace.mjs';
 
 const id = '2065328952330686464';
 const author = {
   username: 'lunifans',
   id,
-  display_name: 'Lunifans',
+  displayName: 'Lunifans',
   mobile: 'private',
   about_html: '<script>unsafe</script>',
 };
 const article = {
-  authorUid: id,
+  authorId: id,
   id: '25',
   title: 'Test A',
-  type: 'blog',
-  status: 'published',
+  type: 'article',
+  tags: [{ displayName: 'Geometry' }],
   publishedAt: '2026-12-20T00:00:00Z',
 };
 
@@ -27,44 +27,42 @@ test('only expose selected public profile fields and bind to the right author', 
   assert.throws(() => profile({ ...author, id: '100' }));
 });
 
-test('paginate irrespective of count, exclude drafts and foreign works, deduplicate', async () => {
-  const data = [
-    [article, { ...article, id: '26', status: 'draft' }],
-    [
-      { ...article, id: '9', authorUid: '123' },
-      { ...article, id: '5', title: '代数群' },
-    ],
-    [article],
-  ];
-  const result = await works('blog', async (path) => {
-    const params = new URL(path, 'https://rinspace.com').searchParams;
-    assert.equal(params.get('username'), 'lunifans');
-    assert.equal(params.has('include_drafts'), false);
-    const page = Number(params.get('page'));
-    return { page, pageSize: 2, count: 2, items: data[page - 1] };
+test('use only v1 public resources and preserve the original IDs', async () => {
+  const seen = [];
+  const home = await fetchHome(async (path) => {
+    seen.push(path);
+    if (path.endsWith('/lunifans')) return author;
+    if (path.includes('/articles?')) return { items: [article] };
+    return { items: [] };
   });
-  assert.deepEqual(
-    result.map((x) => x.id),
-    ['25', '5'],
-  );
-  assert.equal(result[0].url, '/a/25');
+  assert.deepEqual(seen, ['', '/articles?pageSize=30', '/books?pageSize=30', '/posts?pageSize=30']
+    .map((suffix) => '/api/public/v1/users/lunifans' + suffix));
+  assert.equal(home.articles[0].url, '/a/25');
+  assert.deepEqual(home.articles[0].tags, ['Geometry']);
 });
 
-test('invalid or looping feeds cannot overwrite the site', async () => {
-  await assert.rejects(works('blog', async () => ({ error: true })));
-  await assert.rejects(
-    works('blog', async (path) => ({
-      page: Number(new URL(path, 'https://rinspace.com').searchParams.get('page')),
-      pageSize: 1,
-      items: [article],
-    })),
-  );
-  await assert.rejects(
-    fetchHome(async (path) =>
-      path.startsWith('/api/personal/') ? author : { page: 1, pageSize: 50, items: [] },
-    ),
-  );
+test('advance on empty or duplicate pages and treat tokens as opaque', async () => {
+  const data = [
+    { items: [article], nextPageToken: 'T-1' },
+    { items: [], nextPageToken: 'T_2' },
+    { items: [article, { ...article, id: '5' }] },
+  ];
+  const result = await works('article', async (path) => {
+    const params = new URL(path, 'https://rinspace.com').searchParams;
+    assert.equal(params.get('pageToken'), [null, 'T-1', 'T_2'][3 - data.length]);
+    return data.shift();
+  });
+  assert.deepEqual(result.map((x) => x.id), ['25', '5']);
 });
+
+test('invalid, looping and foreign feeds cannot overwrite the site', async () => {
+  await assert.rejects(works('article', async () => ({ error: true })));
+  await assert.rejects(works('article', async () => ({ items: [], nextPageToken: 'stuck' })));
+  await assert.rejects(works('book', async () => ({ items: [article] })));
+  await assert.rejects(works('article', async () => ({ items: [{ ...article, authorId: '1' }] })));
+  await assert.rejects(fetchHome(async (path) => path.endsWith('lunifans') ? author : { items: [] }));
+});
+
 test('only allow public HTTPS artwork from known locations', () => {
   for (const url of [
     'https://example.com/other',
@@ -83,44 +81,28 @@ import { figureURL } from './media.mjs';
 
 const entry = {
   id: '117825257767771483',
-  account: { id: '77', acct: 'lunifans' },
-  created_at: article.publishedAt,
-  visibility: 'public',
-  content: '<p>one &amp; two</p><script>bad</script>',
+  authorId: id,
+  publishedAt: article.publishedAt,
+  type: 'post',
+  media: [],
+  html: '<p>one &amp; two</p><script>bad</script>',
 };
 const paths = new Set(['/a/25', '/b/4', '/p/' + entry.id]);
-test('preserve post IDs and self-threads, exclude foreign, non-public and boosted posts', async () => {
-  const result = await notes(async (path) => {
-    if (path === '/api/social/accounts/' + id + '/statuses') return { accountId: '77' };
-    assert.ok(path.startsWith('/api/v1/accounts/77/statuses?exclude_replies=true&exclude_reblogs=true'));
-    return [
-      entry,
-      entry,
-      { ...entry, id: '1', visibility: 'unlisted' },
-      { ...entry, id: '2', visibility: 'private' },
-      { ...entry, id: '3', reblog: {} },
-      { ...entry, id: '4', account: { id: '2', acct: 'lunifans' } },
-      { ...entry, id: '5', in_reply_to_id: '6', in_reply_to_account_id: '1' },
-      { ...entry, id: '6', in_reply_to_id: '7', in_reply_to_account_id: '77', sensitive: true },
-      {
-        ...entry,
-        id: '7',
-        content: '',
-        media_attachments: [{ type: 'image', url: '/system/media_attachments/files/2.jpg' }],
-      },
-    ];
-  });
-  assert.deepEqual(
-    result.map((n) => n.url),
-    ['/p/117825257767771483', '/p/6', '/p/7'],
-  );
-  assert.ok(result[1].warning);
-  assert.equal(result[2].media.length, 1);
-  assert.deepEqual(renderPost(result[0].content, paths), { html: '<p>one &amp; two</p>', text: 'one & two' });
-  await assert.rejects(
-    notes(async (path) => (path.startsWith('/api/social/') ? { accountId: '77' } : Array(40).fill(entry))),
-    /cursor/,
-  );
+
+test('preserve public post IDs, self-threads, warnings and alt text', async () => {
+  const result = await notes(async () => ({
+    items: [
+      { ...entry, sensitive: true, inReplyToId: '7' },
+      { ...entry, id: '9', contentWarning: 'warning',
+        media: [{ type: 'image', url: '/system/media_attachments/files/1.jpg', description: 'figure' }] },
+    ],
+  }));
+  assert.equal(result[0].url, '/p/' + entry.id);
+  assert.equal(result[0].warning, '敏感内容');
+  assert.equal(result[1].warning, 'warning');
+  assert.equal(result[1].media[0].alt, 'figure');
+  assert.equal(renderPost(result[0].content, paths).text, 'one & two');
+  await assert.rejects(notes(async () => ({ items: [{ ...entry, authorId: '9' }] })));
 });
 
 test('link only mirrored content locally and strip unsafe markup', () => {
@@ -154,82 +136,45 @@ test('resolve images inside the published commit', () => {
   assert.throws(() => renderWork(work, ['<img src="https://unapproved.invalid/image.png">'], commit, paths));
 });
 
-test('select the final rendered article without leaking the source', () => {
-  const body = '[[RIN_WRITER]]<p>TeX</p>[[/RIN_WRITER]]';
-  assert.equal(articleHTML(body), '<p>TeX</p>');
-  const md = (state) =>
-    '[[RIN_MARKDOWN_RENDER]]' +
-    Buffer.from(
-      JSON.stringify({
-        result: {
-          resultHash: 'r',
-          inline: {
-            state,
-            contentKind: 'markdown',
-            bundleHash: 'r',
-            pages: [{ fragmentFormat: 'html', fragment: '<p>A</p>' }],
-          },
-        },
-      }),
-    ).toString('base64url') +
-    '[[/RIN_MARKDOWN_RENDER]]';
-  assert.equal(articleHTML(body + md('final')), '<p>A</p>');
-  assert.throws(() => articleHTML(body + md('pending')));
+test('accept only rendered HTML and check publication identity', async () => {
+  const work = { id: article.id, kind: 'article', title: article.title };
+  const data = { ...article, format: 'html', html: '<p>Published</p>' };
+  const result = await publication(work, async (path) => {
+    assert.equal(path, '/api/public/v1/articles/25');
+    return data;
+  });
+  assert.deepEqual(result.pages, [data.html]);
+  await assert.rejects(publication(work, async () => ({ ...data, html: '', body: 'source' })));
+  await assert.rejects(publication(work, async () => ({ ...data, authorId: '9' })));
 });
 
-test('read every book section from a consistent published edition', async () => {
-  const post = { ...article, type: 'book', publicationCommit: 'v1' };
-  const work = { id: post.id, kind: 'book', title: post.title };
-  const read = async (path) => {
-    if (path === '/api/content/25') return post;
-    const second = path.endsWith('?section=two');
-    return {
-      post,
-      publicationCommit: 'v1',
-      pageCount: 2,
-      page: { id: second ? 'two' : 'one', html: second ? 'B' : 'A' },
-      next: second ? null : { id: 'two' },
-    };
-  };
-  assert.deepEqual((await publication(work, read)).pages, ['A', 'B']);
-  for (const change of [{ publicationCommit: 'v2' }, { pageCount: 3 }, { page: { id: 'one' } }]) {
-    await assert.rejects(
-      publication(work, async (path) =>
-        path.includes('?') ? { ...(await read(path)), ...change } : read(path),
-      ),
-      /edition mismatch/,
-    );
-  }
-  await assert.rejects(
-    publication(work, async (path) => ({ ...(await read(path)), next: null })),
-    /Missing book pages/,
-  );
+test('all sections of one book come from one snapshot', async () => {
+  const work = { kind: 'book', id: '4', title: 'Geometry' };
+  const first = { id: 'ch1', html: '<p>One</p>' };
+  const last = { id: 'ch2', html: '<p>Two</p>' };
+  const data = { ...work, type: 'book', authorId: id, format: 'html', sections: [first, last] };
+  let calls = 0;
+  const book = await publication(work, async (path) => {
+    assert.equal(path, '/api/public/v1/books/4');
+    calls++;
+    return data;
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(book.pages, [first.html, last.html]);
+  for (const sections of [[], [first, first], [{ ...last, html: '' }]])
+    await assert.rejects(publication(work, async () => ({ ...data, sections })));
 });
 
 test('PDF-only works need a verified versioned file and public metadata', async () => {
-  const sha256 = 'a'.repeat(64),
-    version = 'v1-' + sha256;
-  const meta = {
-    id: article.id,
-    kind: 'article',
-    sha256,
-    version,
-    pages: 3,
-    bytes: 200,
-    mediaType: 'application/pdf',
-    fileUrl: '/api/publications/article/25/pdf/' + version + '/' + sha256 + '/file',
-  };
-  const post = {
-    ...article,
-    body: '[[RIN_WRITER]]<div data-rin-pdf="1"></div>[[/RIN_WRITER]]',
-    publicationPdf: { version, sha256 },
-  };
-  const read = (override) => async (path) => (path.endsWith('pdf') ? { ...meta, ...override } : post);
-  const result = await publication({ ...article, kind: 'article' }, read({}));
-  assert.equal(result.pages.length, 0);
-  assert.equal(result.pdf.pages, 3);
-  await assert.rejects(
-    publication({ ...article, kind: 'article' }, read({ fileUrl: 'https://example.org/file' })),
-    /PDF edition mismatch/,
-  );
+  const work = { id: article.id, kind: 'article', title: article.title };
+  const version = 'v1-' + 'b'.repeat(64);
+  const sha256 = 'a'.repeat(64);
+  const pdf = { version, sha256, pages: 3, bytes: 222,
+    fileUrl: '/api/publications/article/25/pdf/' + version + '/' + sha256 + '/file' };
+  const run = (pdf) => publication(work, async () => ({ ...article, format: 'pdf', pdf }));
+  assert.deepEqual((await run(pdf)).pages, []);
+  await assert.rejects(run(null));
+  await assert.rejects(run({ ...pdf, sha256: 'b'.repeat(64) }));
+  await assert.rejects(run({ ...pdf, fileUrl: 'https://example.org/private.pdf' }));
+  await assert.rejects(run({ ...pdf, bytes: -1 }));
 });
